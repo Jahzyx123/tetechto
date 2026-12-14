@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suno v6 Techno Description Generator</title>
+<meta name="description" content="Roll or hand-pick instrumental techno traits per category (Bass, Kick, Drums…) and copy a ~300-character Suno v6 Style description. Works offline.">
+<style>
+  :root{
+    --bg:#0c0e12; --panel:#15181f; --panel2:#1b1f28; --line:#262b36;
+    --text:#e8ecf3; --muted:#9aa3b2; --accent:#b8f135; --accent-ink:#141a08;
+    --cyan:#38bdf8; --warn:#fbbf24; --danger:#f87171; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:18px 16px 90px}
+  h1{font-size:22px;margin:2px 0 4px;letter-spacing:.2px}
+  h1 .v6{color:var(--accent)}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 12px}
+  .reminder{
+    display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;
+    background:#1d1a0e;border:1px solid #4a3f14;border-left:4px solid var(--warn);
+    border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:14px;
+  }
+  .reminder b{color:var(--warn)}
+  .reminder .spacer{flex:1}
+  .tabsbar{
+    position:sticky;top:0;z-index:30;background:rgba(12,14,18,.92);
+    backdrop-filter:blur(8px);padding:8px 0 10px;margin-bottom:14px;
+    border-bottom:1px solid var(--line);
+  }
+  .tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+  .tab{
+    flex:0 0 auto;appearance:none;border:1px solid var(--line);background:var(--panel2);
+    color:var(--text);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;
+    cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+  }
+  .tab:hover{border-color:#3a4152}
+  .tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .tab .n{
+    font-size:11px;font-weight:700;background:rgba(127,160,255,.25);color:#cfe0ff;
+    border-radius:999px;padding:1px 7px;
+  }
+  .tab[aria-selected="true"] .n{background:rgba(0,0,0,.18);color:var(--accent-ink)}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px;align-items:start}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+  .toolbar .grow{flex:1}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel2)}
+  .seg label{cursor:pointer}
+  .seg input{position:absolute;opacity:0;pointer-events:none}
+  .seg span{display:block;padding:7px 14px;font-size:13px;font-weight:600;color:var(--muted)}
+  .seg input:checked + span{background:var(--accent);color:var(--accent-ink)}
+  .seg input:focus-visible + span{outline:2px solid var(--cyan);outline-offset:-2px}
+  .search{
+    min-width:170px;flex:1 1 180px;max-width:320px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:999px;color:var(--text);
+    padding:8px 14px;font-size:14px;
+  }
+  .search::placeholder{color:#6b7385}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    border-radius:10px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer;
+    display:inline-flex;align-items:center;gap:7px;
+  }
+  .btn:hover{border-color:#3a4152}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.small{padding:6px 11px;font-size:12.5px;border-radius:999px}
+  .btn:focus-visible,.tab:focus-visible,.chip-main:focus-visible,.pin-btn:focus-visible,.search:focus-visible,textarea:focus-visible{
+    outline:2px solid var(--cyan);outline-offset:2px;
+  }
+  .group{margin-bottom:18px}
+  .group:last-child{margin-bottom:2px}
+  .group-head{display:flex;align-items:baseline;gap:9px;margin-bottom:9px}
+  .group-head h3{
+    margin:0;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+  }
+  .group-head .cnt{font-size:11.5px;color:#6b7385}
+  .group-head .cnt b{color:var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    display:inline-flex;align-items:stretch;border:1px solid var(--line);
+    background:var(--panel2);border-radius:999px;overflow:hidden;
+  }
+  .chip-main{
+    appearance:none;border:0;background:transparent;color:var(--text);cursor:pointer;
+    font-size:13.5px;padding:7px 6px 7px 12px;font-family:inherit;text-align:left;
+  }
+  .pin-btn{
+    appearance:none;border:0;background:transparent;cursor:pointer;font-size:12px;
+    padding:0 9px 0 3px;opacity:.35;filter:grayscale(1);
+  }
+  .pin-btn:hover{opacity:.8}
+  .chip.selected{border-color:var(--accent)}
+  .chip.selected .chip-main{background:var(--accent);color:var(--accent-ink);font-weight:650}
+  .chip.pinned .pin-btn{opacity:1;filter:none;background:rgba(251,191,36,.22)}
+  .chip.conflict{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger) inset}
+  .chip .wb{display:none;align-items:center;padding-right:7px;color:var(--danger);font-size:12px}
+  .chip.conflict .wb{display:inline-flex}
+  .preview-panel{position:sticky;top:74px}
+  .preview-panel h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+  textarea{
+    width:100%;min-height:150px;resize:vertical;background:#0e1116;color:var(--text);
+    border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14.5px;
+    line-height:1.55;font-family:inherit;
+  }
+  .meter{display:flex;align-items:center;gap:10px;margin:10px 0 4px;flex-wrap:wrap}
+  .meter .count{font-size:20px;font-weight:800}
+  .meter .count small{font-size:12px;color:var(--muted);font-weight:600}
+  .pill{font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 10px;border:1px solid var(--line);color:var(--muted)}
+  .pill.ok{color:#0e1503;background:var(--accent);border-color:var(--accent)}
+  .pill.warn{color:#1a1203;background:var(--warn);border-color:var(--warn)}
+  .pill.danger{color:#fff;background:#b91c1c;border-color:#b91c1c}
+  .target-note{font-size:12px;color:var(--muted)}
+  .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+  .actions .btn{flex:1;justify-content:center}
+  .notice{
+    display:none;border-radius:10px;padding:9px 12px;font-size:13px;margin-top:11px;line-height:1.5;
+  }
+  .notice.show{display:block}
+  .notice.warn{background:#241c08;border:1px solid #57450f;color:#fde9b8}
+  .notice.info{background:#0d2233;border:1px solid #155e86;color:#cdeffb}
+  .hint{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.6}
+  .hint kbd{
+    background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;
+    border-radius:5px;padding:0 5px;font-family:inherit;font-size:11px;color:var(--text);
+  }
+  .toast{
+    position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);z-index:60;
+    background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:14px;
+    padding:11px 22px;border-radius:999px;opacity:0;pointer-events:none;
+    transition:opacity .18s,transform .18s;box-shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  footer{color:#6b7385;font-size:12px;margin-top:18px;line-height:1.7}
+  footer code{background:var(--panel2);padding:1px 6px;border-radius:5px;color:var(--muted)}
+  @media (max-width:920px){
+    .layout{grid-template-columns:1fr}
+    .preview-panel{top:auto;bottom:0;position:sticky;z-index:25;border-radius:var(--radius) var(--radius) 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.5)}
+    textarea{min-height:84px}
+    .wrap{padding-bottom:170px}
+    .search{max-width:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Suno <span class="v6">v6</span> · Instrumental Techno Description Generator</h1>
+  <p class="sub">One category at a time: roll random traits, hand-pick chips, pin the keepers — then copy the ~300-character text into Suno's Style field.</p>
+
+  <div class="reminder" role="note">
+    <span>🎛️ Don’t forget: turn on Suno’s <b>Instrumental</b> toggle. Unwanted elements don’t go in the Style text — they go in <b>Exclude Styles</b>.</span>
+    <span class="spacer"></span>
+    <button class="btn small" id="copyExcludeBtn" type="button" title="Copies: vocals, singing, spoken word">Copy for Exclude Styles</button>
+  </div>
+
+  <div class="tabsbar">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Categories"></div>
+  </div>
+
+  <div class="layout">
+    <main>
+      <div class="toolbar">
+        <div class="seg" role="radiogroup" aria-label="Output format">
+          <label><input type="radio" name="fmt" value="tags" checked><span>Tags</span></label>
+          <label><input type="radio" name="fmt" value="sentences"><span>Sentences</span></label>
+        </div>
+        <input class="search" id="search" type="search" placeholder="Filter chips… (e.g. acid, gated)" aria-label="Filter chips">
+        <span class="grow"></span>
+        <span class="target-note" id="catMeta"></span>
+      </div>
+      <section class="panel" id="groupsPanel" aria-live="polite"></section>
+      <footer>
+        Selections &amp; pins are remembered per category in your browser (localStorage).<br>
+        To add a category, add it to the <code>DATA BLOCK</code> at the top of the script — a new tab appears automatically.<br>
+        Entries can be plain strings or objects: <code>{ text: "…", tags: […], conflicts: […], stackable: true }</code>.
+      </footer>
+    </main>
+
+    <aside class="panel preview-panel">
+      <h2>Style preview — paste into Suno</h2>
+      <textarea id="preview" spellcheck="false"
+        placeholder="Roll or click chips to build your description here…"></textarea>
+      <div class="meter">
+        <span class="count"><span id="charCount">0</span> <small>chars</small></span>
+        <span class="pill" id="lenPill">target 260–320</span>
+      </div>
+      <div class="target-note">Aim ~300 · Suno Style field max 1,000 chars (this box is only the open category).</div>
+      <div class="actions">
+        <button class="btn primary" id="rollBtn" type="button">🎲 Roll</button>
+        <button class="btn" id="copyBtn" type="button">⧉ Copy</button>
+        <button class="btn" id="clearBtn" type="button" title="Clears the selection and pins of the open category">Clear</button>
+      </div>
+      <div class="notice warn" id="warnBox"></div>
+      <div class="notice info" id="infoBox"></div>
+      <p class="hint">
+        Press <kbd>R</kbd> to roll (when not typing). Click a chip to toggle it,
+        📌 pin it to keep it through rolls. ⚠ = conflicting traits (allowed by hand, avoided by Roll).
+      </p>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast" role="status">Copied ✓</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   DATA BLOCK — EDIT HERE
+   ---------------------------------------------------------------------
+   Each category: mode "multi" builds ~300 chars (one entry per subgroup),
+   mode "single" holds exactly one value (Genre, Mood, Tempo, Key…).
+   An entry is a string, or an object:
+     { text: "…", tags: ["sustained"], conflicts: ["staccato"], stackable: true }
+   Adding a whole new category object here creates its tab automatically.
+   ===================================================================== */
+const CATEGORIES = /*__CATEGORIES__*/[];
+
+/* =====================================================================
+   APP LOGIC — you normally don't need to touch anything below this line.
+   ===================================================================== */
+const TARGET_MIN = 260, TARGET_MAX = 320, TARGET = 300, SUNO_MAX = 1000;
+const STORAGE_KEY = "sunoTechnoGen.v1";
+
+/* Keyword tagging used for automatic conflict detection.
+   Manual picks may conflict (with a ⚠ warning); Roll always skips them. */
+const TAG_RULES = [
+  ["sustained", /\b(sustained|long notes?|held note\w*|drone|pad)\b/i],
+  ["staccato", /\b(staccato|pluck\w*|stab\w*|short|tight|chopped|gated|punchy|snappy|dry|minimal)\b/i],
+  ["distorted", /\b(distort\w*|overdriv\w*|fuzz\w*|saturat\w*|clipped|crushed|gritty|harsh)\b/i],
+  ["clean", /\b(clean|pure|pristine|round sine|soft|warm)\b/i],
+  ["mono", /\bmono\b/i],
+  ["wide", /\b(wide|stereo|ping-?pong|panned|left-right)\b/i],
+  ["slow", /\b(slow|slowly|gradual\w*|half-time|laid-back)\b/i],
+  ["fast", /\b(fast|rapid\w*|frantic|relentless|machine-?gun|16th|32nd)\b/i],
+  ["bright", /\b(bright|crystalline|glassy|shimmer\w*|sparkling|piercing)\b/i],
+  ["dark", /\b(dark|ominous|brooding|murky|subterranean|dystopian)\b/i],
+  ["dry", /\b(dry|close-?mic|damped|deadened|no reverb)\b/i],
+  ["wet", /\b(reverb\w*|delay\w*|echo\w*|washed|cavernous|atmospheric)\b/i],
+  ["open", /\b(open hat\w*|sustained open|long-tail|long tail|wash\w*)\b/i],
+  ["sparse", /\b(sparse|minimal|stripped|few)\b/i],
+  ["massive", /\b(massive|huge|enormous|wall of|colossal)\b/i]
+];
+const CONFLICT_PAIRS = [
+  ["sustained", "staccato"], ["clean", "distorted"], ["mono", "wide"],
+  ["slow", "fast"], ["bright", "dark"], ["dry", "wet"],
+  ["open", "staccato"], ["sparse", "massive"]
+];
+
+/* ---------------- state ---------------- */
+let state = { active: "bass", format: "tags", perCat: {} };
+function catState(id) {
+  if (!state.perCat[id]) state.perCat[id] = { selected: [], pins: [] };
+  return state.perCat[id];
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && typeof saved === "object") {
+      state.format = saved.format === "sentences" ? "sentences" : "tags";
+      if (saved.active) state.active = saved.active;
+      if (saved.perCat) state.perCat = saved.perCat;
+    }
+  } catch (e) { /* localStorage unavailable (e.g. some file:// setups) — run in-memory */ }
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+}
+
+/* ---------------- normalize data ---------------- */
+function normalize() {
+  for (const cat of CATEGORIES) {
+    cat._byText = new Map();
+    for (const g of cat.groups) {
+      g._entries = g.entries.map(e =>
+        typeof e === "string" ? { text: e } : Object.assign({}, e));
+      for (const en of g._entries) {
+        en._group = g.name;
+        if (!cat._byText.has(en.text)) cat._byText.set(en.text, en);
+      }
+    }
+    if (!cat.sentenceLead) cat.sentenceLead = cat.label.toLowerCase();
+    // prune saved selections/pins that no longer exist in the data
+    const cs = catState(cat.id);
+    cs.selected = cs.selected.filter(t => cat._byText.has(t));
+    cs.pins = cs.pins.filter(t => cat._byText.has(t));
+  }
+  if (!CATEGORIES.some(c => c.id === state.active)) state.active = CATEGORIES[0].id;
+}
+function activeCat() { return CATEGORIES.find(c => c.id === state.active) || CATEGORIES[0]; }
+
+/* ---------------- text rendering ---------------- */
+function soften(s) { // "Rolling bass" -> "rolling bass", but keep "FM growl"
+  s = s.replace(/\s+$/, "").replace(/\.+$/, "");
+  return /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+}
+function renderText(cat, texts, format) {
+  const clean = texts.filter(Boolean);
+  if (!clean.length) return "";
+  if (format === "sentences") {
+    if (cat.mode === "single") return clean[0]; // e.g. Tempo -> "145 BPM", no lead-in
+    const parts = clean.map(soften);
+    let list;
+    if (parts.length === 1) list = parts[0];
+    else if (parts.length === 2) list = parts[0] + " and " + parts[1];
+    else list = parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1];
+    return "The " + cat.sentenceLead + " features " + list + ".";
+  }
+  return clean.join(", ");
+}
+
+/* ---------------- conflicts ---------------- */
+function tagsOf(entry) {
+  const tags = new Set(entry.tags || []);
+  for (const [tag, re] of TAG_RULES) if (re.test(entry.text)) tags.add(tag);
+  return tags;
+}
+function entriesConflict(cat, aText, bText) {
+  const a = cat._byText.get(aText), b = cat._byText.get(bText);
+  if (!a || !b || a === b) return false;
+  const ta = tagsOf(a), tb = tagsOf(b);
+  for (const [x, y] of CONFLICT_PAIRS)
+    if ((ta.has(x) && tb.has(y)) || (ta.has(y) && tb.has(x))) return true;
+  const confA = a.conflicts || [], confB = b.conflicts || [];
+  const hits = (list) => list.some(c => c === bText || tb.has(c));
+  const hits2 = (list) => list.some(c => c === aText || ta.has(c));
+  return hits(confA) || hits2(confB);
+}
+function findConflicts(cat, texts) {
+  const out = [];
+  for (let i = 0; i < texts.length; i++)
+    for (let j = i + 1; j < texts.length; j++)
+      if (entriesConflict(cat, texts[i], texts[j])) out.push([texts[i], texts[j]]);
+  return out;
+}
+function conflictsWithAny(cat, text, selected) {
+  return selected.some(t => entriesConflict(cat, text, t));
+}
+
+/* ---------------- shuffle bag ---------------- */
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const bagsByCat = {};
+function createBags(cat) {
+  const bags = {};
+  for (const g of cat.groups) bags[g.name] = shuffle(g._entries.map(e => e.text));
+  return bags;
+}
+function getBags(cat) {
+  if (!bagsByCat[cat.id]) bagsByCat[cat.id] = createBags(cat);
+  return bagsByCat[cat.id];
+}
+/* Pick one entry from a group bag. Considers the first few acceptable
+   candidates in bag order and chooses the length closest to `ideal`,
+   so the finished roll lands near TARGET. Returns entry text or null. */
+function drawFromBag(cat, group, bags, accept, idealLen) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let q = bags[group.name];
+    if (!q || !q.length) { q = shuffle(group._entries.map(e => e.text)); bags[group.name] = q; }
+    const okIdx = [];
+    for (let i = 0; i < q.length; i++) if (accept(q[i])) okIdx.push(i);
+    if (!okIdx.length) { bags[group.name] = []; continue; } // refill once, retry
+    const pool = okIdx.slice(0, 5);
+    let best = pool[0], bestDiff = Infinity;
+    for (const i of pool) {
+      const d = Math.abs(q[i].length - idealLen);
+      if (d < bestDiff) { bestDiff = d; best = i; }
+    }
+    const [text] = q.splice(best, 1);
+    return text;
+  }
+  return null;
+}
+
+/* ---------------- roll ---------------- */
+function rollSelection(cat, format, pinnedTexts, bags) {
+  bags = bags || getBags(cat);
+  const pins = [...new Set(pinnedTexts.filter(t => cat._byText.has(t)))];
+  const lenOf = (texts) => renderText(cat, texts, format).length;
+
+  if (cat.mode === "single") {
+    if (pins.length) return [pins[pins.length - 1]];
+    const g = cat.groups[0];
+    const t = drawFromBag(cat, g, bags, () => true, 0);
+    return t ? [t] : [];
+  }
+
+  let selected = pins.slice();
+  const covered = new Set(selected.map(t => cat._byText.get(t)._group));
+  const fits = (t) => lenOf([...selected, t]) <= TARGET_MAX;
+  const ok = (t, stackableOnly) => {
+    if (selected.includes(t)) return false;
+    if (stackableOnly && !cat._byText.get(t).stackable) return false;
+    if (conflictsWithAny(cat, t, selected)) return false;
+    return fits(t);
+  };
+
+  // pass 1: one entry per subgroup, subgroups in random order
+  const order = shuffle(cat.groups.slice());
+  order.forEach((g, idx) => {
+    if (covered.has(g.name)) return;
+    const remaining = order.slice(idx).filter(x => !covered.has(x.name)).length;
+    const ideal = remaining > 0 ? Math.max(8, (TARGET - lenOf(selected)) / remaining) : 30;
+    const t = drawFromBag(cat, g, bags, x => ok(x, false), ideal);
+    if (t) { selected.push(t); covered.add(g.name); }
+  });
+
+  // pass 2: reach 260 — stackable second entries first…
+  let guard = 0;
+  while (lenOf(selected) < TARGET_MIN && guard++ < 60) {
+    let progressed = false;
+    for (const g of shuffle(cat.groups.slice())) {
+      if (lenOf(selected) >= TARGET_MIN) break;
+      const ideal = Math.max(8, TARGET_MIN - lenOf(selected));
+      const t = drawFromBag(cat, g, bags, x => ok(x, true), ideal);
+      if (t) { selected.push(t); progressed = true; }
+    }
+    if (!progressed) break;
+  }
+  // …then (only if still short) any conflict-free entry that fits.
+  // Short-titled categories (e.g. FX) need this to reach the 260–320 band.
+  guard = 0;
+  while (lenOf(selected) < TARGET_MIN && guard++ < 60) {
+    let progressed = false;
+    for (const g of shuffle(cat.groups.slice())) {
+      if (lenOf(selected) >= TARGET_MIN) break;
+      const ideal = Math.max(8, TARGET_MIN - lenOf(selected));
+      const t = drawFromBag(cat, g, bags, x => ok(x, false), ideal);
+      if (t) { selected.push(t); progressed = true; }
+    }
+    if (!progressed) break;
+  }
+  return selected;
+}
+
+/* ---------------- DOM ---------------- */
+const hasDOM = typeof document !== "undefined";
+const $ = (s) => document.querySelector(s);
+const tabsEl = hasDOM ? $("#tabs") : null;
+const groupsEl = hasDOM ? $("#groupsPanel") : null;
+const previewEl = hasDOM ? $("#preview") : null;
+const countEl = hasDOM ? $("#charCount") : null;
+const pillEl = hasDOM ? $("#lenPill") : null;
+const warnBox = hasDOM ? $("#warnBox") : null;
+const infoBox = hasDOM ? $("#infoBox") : null;
+const toastEl = hasDOM ? $("#toast") : null;
+const searchEl = hasDOM ? $("#search") : null;
+const catMetaEl = hasDOM ? $("#catMeta") : null;
+let lastRollNote = "";
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toastEl.classList.remove("show"), 1600);
+}
+async function copyText(text, okMsg) {
+  if (!text) { toast("Nothing to copy yet"); return; }
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) { // fallback for file:// / older browsers (temp textarea, preview untouched)
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    try { document.execCommand("copy"); } catch (e2) { /* give up silently */ }
+    ta.remove();
+  }
+  toast(okMsg || "Copied ✓");
+}
+
+function renderTabs() {
+  tabsEl.innerHTML = "";
+  for (const cat of CATEGORIES) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tab";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", cat.id === state.active ? "true" : "false");
+    b.dataset.cat = cat.id;
+    const n = catState(cat.id).selected.length;
+    b.innerHTML = "";
+    b.appendChild(document.createTextNode(cat.label));
+    if (n) {
+      const s = document.createElement("span");
+      s.className = "n"; s.textContent = n;
+      b.appendChild(s);
+    }
+    tabsEl.appendChild(b);
+  }
+}
+
+function renderCategory() {
+  const cat = activeCat();
+  const cs = catState(cat.id);
+  const filter = searchEl.value.trim().toLowerCase();
+  const conflicts = findConflicts(cat, cs.selected);
+  const conflicted = new Set(conflicts.flat());
+  const focusKey = document.activeElement && document.activeElement.dataset
+    ? document.activeElement.dataset.chip : null;
+
+  groupsEl.innerHTML = "";
+  catMetaEl.textContent = cat.mode === "single"
+    ? "Single-value category — a roll picks one."
+    : `${cat.groups.length} subgroups · ${cat._byText.size} entries`;
+
+  for (const g of cat.groups) {
+    const visible = g._entries.filter(e => !filter || e.text.toLowerCase().includes(filter));
+    if (filter && !visible.length) continue;
+    const selInGroup = g._entries.filter(e => cs.selected.includes(e.text)).length;
+
+    const sec = document.createElement("div");
+    sec.className = "group";
+    const head = document.createElement("div");
+    head.className = "group-head";
+    const h = document.createElement("h3"); h.textContent = g.name;
+    const cnt = document.createElement("span");
+    cnt.className = "cnt";
+    cnt.innerHTML = `<b>${selInGroup}</b> / ${g._entries.length} selected`;
+    head.append(h, cnt);
+    sec.appendChild(head);
+
+    const wrap = document.createElement("div");
+    wrap.className = "chips";
+    for (const entry of visible) {
+      const t = entry.text;
+      const isSel = cs.selected.includes(t);
+      const isPin = cs.pins.includes(t);
+      const chip = document.createElement("span");
+      chip.className = "chip"
+        + (isSel ? " selected" : "")
+        + (isPin ? " pinned" : "")
+        + (isSel && conflicted.has(t) ? " conflict" : "");
+
+      const main = document.createElement("button");
+      main.type = "button";
+      main.className = "chip-main";
+      main.dataset.chip = "1:" + t;
+      main.setAttribute("aria-pressed", isSel ? "true" : "false");
+      main.title = isSel ? "Click to remove" : "Click to add";
+      main.textContent = t;
+
+      const wb = document.createElement("span");
+      wb.className = "wb"; wb.textContent = "⚠";
+      wb.title = "Conflicts with another selected entry (allowed by hand)";
+
+      const pin = document.createElement("button");
+      pin.type = "button";
+      pin.className = "pin-btn";
+      pin.dataset.pin = t;
+      pin.setAttribute("aria-pressed", isPin ? "true" : "false");
+      pin.setAttribute("aria-label", (isPin ? "Unpin " : "Pin ") + t + " (keeps it through rolls)");
+      pin.title = isPin ? "Pinned — survives every roll. Click to unpin." : "Pin — keep through rolls";
+      pin.textContent = "📌";
+
+      chip.append(main, wb, pin);
+      wrap.appendChild(chip);
+    }
+    sec.appendChild(wrap);
+    groupsEl.appendChild(sec);
+  }
+  if (!groupsEl.children.length) {
+    const p = document.createElement("p");
+    p.style.color = "var(--muted)";
+    p.textContent = "No chips match your filter.";
+    groupsEl.appendChild(p);
+  }
+  // restore focus to the same chip after re-render
+  if (focusKey) {
+    const esc = focusKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    const el = groupsEl.querySelector(`[data-chip="${esc}"]`);
+    if (el) el.focus();
+  }
+  updateWarnings(conflicts);
+}
+
+function updateWarnings(conflicts) {
+  const cat = activeCat();
+  const cs = catState(cat.id);
+  conflicts = conflicts || findConflicts(cat, cs.selected);
+  if (conflicts.length) {
+    warnBox.innerHTML = "⚠ <b>Conflicting traits selected</b> (allowed by hand — Roll avoids these):<br>"
+      + conflicts.slice(0, 3).map(([a, b]) => `“${a}” ↔ “${b}”`).join("<br>");
+    warnBox.classList.add("show");
+  } else {
+    warnBox.classList.remove("show");
+    warnBox.innerHTML = "";
+  }
+  if (lastRollNote) { infoBox.innerHTML = lastRollNote; infoBox.classList.add("show"); }
+  else { infoBox.classList.remove("show"); infoBox.innerHTML = ""; }
+}
+
+function refreshPreview() {
+  const cat = activeCat();
+  previewEl.value = renderText(cat, catState(cat.id).selected, state.format);
+  updateCounter();
+}
+function updateCounter() {
+  const len = previewEl.value.length;
+  const cat = activeCat();
+  countEl.textContent = len;
+  pillEl.className = "pill";
+  if (!len) { pillEl.textContent = cat.mode === "single" ? "pick one value" : `target ${TARGET_MIN}–${TARGET_MAX}`; }
+  else if (len > TARGET_MAX) { pillEl.textContent = `over ${TARGET_MAX} — remove a chip`; pillEl.classList.add("danger"); }
+  else if (cat.mode === "multi" && len < TARGET_MIN) { pillEl.textContent = `below ${TARGET_MIN} — add chips or roll`; pillEl.classList.add("warn"); }
+  else { pillEl.textContent = `in range ${TARGET_MIN}–${TARGET_MAX} ✓`; pillEl.classList.add("ok"); }
+  if (len > SUNO_MAX) pillEl.textContent = `Suno max is ${SUNO_MAX}!`;
+}
+
+function refreshAll() { renderTabs(); renderCategory(); refreshPreview(); }
+
+/* selection edits */
+function toggleChip(cat, text) {
+  const cs = catState(cat.id);
+  lastRollNote = "";
+  if (cat.mode === "single") {
+    if (cs.selected.includes(text)) {
+      cs.selected = [];
+      cs.pins = cs.pins.filter(p => p !== text);
+    } else {
+      cs.selected = [text];
+    }
+  } else if (cs.selected.includes(text)) {
+    cs.selected = cs.selected.filter(t => t !== text);
+    cs.pins = cs.pins.filter(p => p !== text); // unselecting also unpins
+  } else {
+    cs.selected.push(text);
+  }
+  saveState(); refreshAll();
+}
+function togglePin(cat, text) {
+  const cs = catState(cat.id);
+  lastRollNote = "";
+  if (cs.pins.includes(text)) {
+    cs.pins = cs.pins.filter(p => p !== text);
+  } else {
+    cs.pins.push(text);
+    if (!cs.selected.includes(text)) {
+      if (cat.mode === "single") cs.selected = [text];
+      else cs.selected.push(text);
+    }
+  }
+  saveState(); refreshAll();
+}
+
+/* ---------------- events ---------------- */
+loadState();
+normalize();
+if (hasDOM) {
+tabsEl.addEventListener("click", (e) => {
+  const b = e.target.closest(".tab");
+  if (!b) return;
+  state.active = b.dataset.cat;
+  lastRollNote = "";
+  saveState(); refreshAll();
+  const nb = tabsEl.querySelector(`[data-cat="${state.active}"]`);
+  if (nb) nb.focus();
+});
+groupsEl.addEventListener("click", (e) => {
+  const cat = activeCat();
+  const pinBtn = e.target.closest(".pin-btn");
+  if (pinBtn) { togglePin(cat, pinBtn.dataset.pin); return; }
+  const main = e.target.closest(".chip-main");
+  if (main) toggleChip(cat, main.dataset.chip.slice(2));
+});
+$("#rollBtn").addEventListener("click", doRoll);
+$("#copyBtn").addEventListener("click", () => copyText(previewEl.value, "Copied ✓"));
+$("#clearBtn").addEventListener("click", () => {
+  const cs = catState(activeCat().id);
+  cs.selected = []; cs.pins = [];
+  lastRollNote = "";
+  saveState(); refreshAll();
+  toast("Cleared");
+});
+$("#copyExcludeBtn").addEventListener("click", () =>
+  copyText("vocals, singing, spoken word", "Copied for Exclude Styles ✓"));
+document.querySelectorAll('input[name="fmt"]').forEach(r => {
+  r.checked = r.value === state.format;
+  r.addEventListener("change", () => {
+    state.format = r.value;
+    saveState(); refreshAll();
+  });
+});
+searchEl.addEventListener("input", () => renderCategory());
+previewEl.addEventListener("input", updateCounter);
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "r" || e.key === "R") { e.preventDefault(); doRoll(); }
+});
+
+function doRoll() {
+  const cat = activeCat();
+  const cs = catState(cat.id);
+  cs.selected = rollSelection(cat, state.format, cs.pins, getBags(cat));
+  if (cat.mode === "multi") {
+    const len = renderText(cat, cs.selected, state.format).length;
+    lastRollNote = len < TARGET_MIN
+      ? `ℹ️ This roll only reached <b>${len} chars</b> — not enough non-conflicting entries fit under ${TARGET_MAX}. Add chips by hand to lengthen it.`
+      : "";
+  } else lastRollNote = "";
+  saveState(); refreshAll();
+}
+
+} // end DOM wiring
+
+/* ---------------- init ---------------- */
+if (hasDOM) refreshAll();
+
+/* exposed for testing / tinkering in the console */
+globalThis.SunoGen = {
+  CATEGORIES, rollSelection, renderText, createBags, findConflicts,
+  entriesConflict, getBags, state,
+  roll(catId, format, pins) {
+    const cat = CATEGORIES.find(c => c.id === catId);
+    return rollSelection(cat, format || "tags", pins || [], createBags(cat));
+  }
+};
+</script>
+</body>
+</html>
